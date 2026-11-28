@@ -26,6 +26,7 @@ interface HomeDashboardProps {
   loadingEvents: boolean;
   onCreateNew: () => void;
   onOpenEvent: (event: FlickEvent) => void;
+  onJoinEvent?: (event: FlickEvent) => void;
   onOpenGallery: () => void;
   onRefreshRecent: () => void;
 }
@@ -54,6 +55,7 @@ export function HomeDashboard({
   loadingEvents,
   onCreateNew,
   onOpenEvent,
+  onJoinEvent,
   onOpenGallery,
   onRefreshRecent,
 }: HomeDashboardProps) {
@@ -85,7 +87,11 @@ export function HomeDashboard({
         return;
       }
       setJoinInput('');
-      onOpenEvent(found);
+      if (onJoinEvent) {
+        onJoinEvent(found);
+      } else {
+        onOpenEvent(found);
+      }
     } catch (err) {
       setJoinError(err instanceof Error ? err.message : 'Unable to locate event.');
     } finally {

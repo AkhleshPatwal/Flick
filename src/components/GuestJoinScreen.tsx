@@ -10,7 +10,7 @@ interface GuestJoinScreenProps {
   currentUid: string;
   defaultName?: string;
   defaultAvatarUrl?: string;
-  onJoined: (guest: FlickGuest) => void;
+  onJoined: (guest: FlickGuest, prewarmedStream?: MediaStream | null) => void;
   onBackHome: () => void;
 }
 
@@ -48,7 +48,25 @@ export function GuestJoinScreen({
     }
 
     setJoining(true);
+    let prewarmedStream: MediaStream | null = null;
     try {
+      // Trigger the browser camera permission prompt directly within the tap/submit gesture
+      if (typeof navigator !== 'undefined' && navigator.mediaDevices?.getUserMedia) {
+        try {
+          prewarmedStream = await navigator.mediaDevices.getUserMedia({
+            video: {
+              facingMode: { ideal: 'environment' },
+              width: { ideal: 1920 },
+              height: { ideal: 1440 },
+            },
+            audio: false,
+          });
+        } catch {
+          // Keep onboarding unblocked; CameraViewfinder will surface an interactive Allow Camera prompt
+          prewarmedStream = null;
+        }
+      }
+
       const guest = await joinEventAsGuest(
         event.id,
         currentUid,
@@ -56,8 +74,11 @@ export function GuestJoinScreen({
         defaultAvatarUrl,
       );
       setStoredGuestName(cleanName);
-      onJoined(guest);
+      onJoined(guest, prewarmedStream);
     } catch (err) {
+      if (prewarmedStream) {
+        prewarmedStream.getTracks().forEach((track) => track.stop());
+      }
       setError(err instanceof Error ? err.message : 'Unable to join this event.');
     } finally {
       setJoining(false);

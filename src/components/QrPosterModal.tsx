@@ -90,10 +90,19 @@ export function QrPosterModal({ event, onClose }: QrPosterModalProps) {
           <div className="p-6 space-y-5">
             {/* Editorial Polaroid Poster Preview */}
             <div className="rounded-xl bg-[#FAFAFA] text-[#171717] p-6 text-center space-y-4 border border-[#E5E5E5]">
-              <div className="space-y-1">
-                <p className="text-[10px] font-mono tracking-[0.22em] uppercase text-[#777777]">
-                  Flick Editorial Camera
-                </p>
+              <div className="space-y-1.5">
+                <div className="inline-flex items-center justify-center gap-2">
+                  <span className="w-5 h-5 rounded-md overflow-hidden border border-[#E5E5E5] bg-[#F7F4EF] shrink-0">
+                    <img
+                      src="/assets/aistudio/Minimalist_Flick_Camera_Icon_e36ffeb7.png"
+                      alt="Flick"
+                      className="w-full h-full object-cover scale-[1.32]"
+                    />
+                  </span>
+                  <p className="text-[10px] font-mono tracking-[0.22em] uppercase text-[#777777]">
+                    Flick Editorial Camera
+                  </p>
+                </div>
                 <h3 className="font-serif text-2xl font-semibold tracking-tight text-[#171717] text-balance">
                   {event.name}
                 </h3>
@@ -171,10 +180,19 @@ export function QrPosterModal({ event, onClose }: QrPosterModalProps) {
       {/* Dedicated Full-Page Print Poster */}
       <div className="hidden print-only-poster flex-col items-center justify-center text-center p-10 bg-white text-[#171717]">
         <div className="max-w-lg w-full border border-[#171717] rounded-xl p-12 space-y-8">
-          <div className="space-y-2">
-            <p className="font-mono text-xs uppercase tracking-[0.26em] text-[#777777]">
-              Flick · Disposable Camera
-            </p>
+          <div className="space-y-2.5">
+            <div className="inline-flex items-center justify-center gap-2.5">
+              <span className="w-7 h-7 rounded-lg overflow-hidden border border-[#E5E5E5] bg-[#F7F4EF] shrink-0">
+                <img
+                  src="/assets/aistudio/Minimalist_Flick_Camera_Icon_e36ffeb7.png"
+                  alt="Flick"
+                  className="w-full h-full object-cover scale-[1.32]"
+                />
+              </span>
+              <p className="font-mono text-xs uppercase tracking-[0.26em] text-[#777777]">
+                Flick · Disposable Camera
+              </p>
+            </div>
             <h1 className="font-serif text-4xl font-semibold tracking-tight text-[#171717] text-balance">
               {event.name}
             </h1>

@@ -18,6 +18,7 @@ import type { FlickEvent, FlickGuest } from '../types';
 interface CameraViewfinderProps {
   event: FlickEvent;
   guest: FlickGuest;
+  consumeInitialStream?: () => MediaStream | null;
   onOpenRoll: () => void;
   onBackToEvent: () => void;
 }
@@ -25,12 +26,16 @@ interface CameraViewfinderProps {
 export function CameraViewfinder({
   event,
   guest,
+  consumeInitialStream,
   onOpenRoll,
   onBackToEvent,
 }: CameraViewfinderProps) {
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const streamRef = useRef<MediaStream | null>(null);
   const trackRef = useRef<MediaStreamTrack | null>(null);
+  const requestIdRef = useRef(0);
+  const consumeInitialStreamRef = useRef(consumeInitialStream);
+  consumeInitialStreamRef.current = consumeInitialStream;
 
   const [facingMode, setFacingMode] = useState<'environment' | 'user'>('environment');
   const [flashEnabled, setFlashEnabled] = useState(false);
@@ -40,6 +45,7 @@ export function CameraViewfinder({
 
   const [cameraError, setCameraError] = useState('');
   const [cameraReady, setCameraReady] = useState(false);
+  const [cameraAwaitingTap, setCameraAwaitingTap] = useState(false);
   const [capturing, setCapturing] = useState(false);
   const [screenFlashActive, setScreenFlashActive] = useState(false);
   const [developingNotice, setDevelopingNotice] = useState(false);
@@ -58,16 +64,74 @@ export function CameraViewfinder({
     }
   }, []);
 
+  const attachStream = useCallback(async (stream: MediaStream) => {
+    streamRef.current = stream;
+    const videoTrack = stream.getVideoTracks()[0] || null;
+    trackRef.current = videoTrack;
+
+    if (videoRef.current) {
+      videoRef.current.srcObject = stream;
+      await videoRef.current.play().catch(() => undefined);
+    }
+
+    if (videoTrack && typeof videoTrack.getCapabilities === 'function') {
+      const caps = videoTrack.getCapabilities() as MediaTrackCapabilities & {
+        zoom?: { min: number; max: number; step?: number };
+        torch?: boolean;
+      };
+      if (caps.zoom && caps.zoom.max > caps.zoom.min) {
+        setNativeZoomRange({ min: caps.zoom.min, max: caps.zoom.max });
+      } else {
+        setNativeZoomRange(null);
+      }
+      setTorchSupported(Boolean(caps.torch));
+    } else {
+      setNativeZoomRange(null);
+      setTorchSupported(false);
+    }
+
+    setZoom(1);
+    setCameraError('');
+    setCameraAwaitingTap(false);
+    setCameraReady(true);
+  }, []);
+
   const startCamera = useCallback(
-    async (mode: 'environment' | 'user') => {
+    async (mode: 'environment' | 'user', initiatedByUser = false) => {
+      const currentRequestId = ++requestIdRef.current;
       setCameraError('');
       setCameraReady(false);
+      if (initiatedByUser) {
+        setCameraAwaitingTap(false);
+      }
       stopStream();
 
       if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
-        setCameraError('Camera access is not supported in this browser.');
+        setCameraError(
+          'Camera access is unavailable in this context. Please open this link directly in Safari or Chrome.',
+        );
         return;
       }
+
+      // Check browser permission status first when supported so if state is 'prompt' on auto-mount
+      // we still prompt, and if the browser suppresses non-gesture prompts we surface a direct tap CTA
+      let shouldShowTapFallback = false;
+      try {
+        if (navigator.permissions?.query) {
+          const perm = await navigator.permissions.query({ name: 'camera' as PermissionName });
+          if (perm.state === 'prompt' && !initiatedByUser) {
+            shouldShowTapFallback = true;
+          }
+        }
+      } catch {
+        // Safari/Firefox may throw on PermissionName 'camera'; proceed directly to getUserMedia
+      }
+
+      const slowPromptTimer = window.setTimeout(() => {
+        if (requestIdRef.current === currentRequestId) {
+          setCameraAwaitingTap(true);
+        }
+      }, shouldShowTapFallback ? 350 : 1200);
 
       try {
         const stream = await navigator.mediaDevices.getUserMedia({
@@ -79,53 +143,61 @@ export function CameraViewfinder({
           audio: false,
         });
 
-        streamRef.current = stream;
-        const videoTrack = stream.getVideoTracks()[0] || null;
-        trackRef.current = videoTrack;
+        window.clearTimeout(slowPromptTimer);
 
-        if (videoRef.current) {
-          videoRef.current.srcObject = stream;
-          await videoRef.current.play().catch(() => undefined);
+        if (requestIdRef.current !== currentRequestId) {
+          stream.getTracks().forEach((track) => track.stop());
+          return;
         }
 
-        if (videoTrack && typeof videoTrack.getCapabilities === 'function') {
-          const caps = videoTrack.getCapabilities() as MediaTrackCapabilities & {
-            zoom?: { min: number; max: number; step?: number };
-            torch?: boolean;
-          };
-          if (caps.zoom && caps.zoom.max > caps.zoom.min) {
-            setNativeZoomRange({ min: caps.zoom.min, max: caps.zoom.max });
-          } else {
-            setNativeZoomRange(null);
-          }
-          setTorchSupported(Boolean(caps.torch));
-        } else {
-          setNativeZoomRange(null);
-          setTorchSupported(false);
-        }
-
-        setZoom(1);
-        setCameraReady(true);
+        await attachStream(stream);
       } catch (err) {
-        const msg = err instanceof Error ? err.message : '';
-        if (msg.toLowerCase().includes('permission') || msg.toLowerCase().includes('denied')) {
+        window.clearTimeout(slowPromptTimer);
+        if (requestIdRef.current !== currentRequestId) return;
+
+        const errName = err instanceof Error ? err.name : '';
+        const msg = err instanceof Error ? err.message.toLowerCase() : '';
+        if (
+          errName === 'NotAllowedError' ||
+          errName === 'PermissionDeniedError' ||
+          errName === 'SecurityError' ||
+          msg.includes('permission') ||
+          msg.includes('denied') ||
+          msg.includes('not allowed')
+        ) {
           setCameraError(
-            'Camera permission was blocked. Allow camera access in your browser settings and retry.',
+            'Camera permission is required to capture exposures. Tap Allow Camera Access below, or enable Camera in your browser settings.',
+          );
+        } else if (errName === 'NotFoundError' || errName === 'DevicesNotFoundError') {
+          setCameraError('No camera was detected on this device.');
+        } else if (errName === 'NotReadableError' || errName === 'TrackStartError') {
+          setCameraError(
+            'Your camera is currently in use by another app or tab. Close it and tap Retry Camera.',
           );
         } else {
           setCameraError('Could not access camera hardware on this device.');
         }
       }
     },
-    [stopStream],
+    [attachStream, stopStream],
   );
 
   useEffect(() => {
-    void startCamera(facingMode);
+    const prewarmed =
+      facingMode === 'environment' ? consumeInitialStreamRef.current?.() ?? null : null;
+    if (prewarmed && prewarmed.getVideoTracks().some((t) => t.readyState === 'live')) {
+      void attachStream(prewarmed);
+    } else {
+      if (prewarmed) {
+        prewarmed.getTracks().forEach((track) => track.stop());
+      }
+      void startCamera(facingMode, false);
+    }
     return () => {
+      requestIdRef.current += 1;
       stopStream();
     };
-  }, [facingMode, startCamera, stopStream]);
+  }, [facingMode, attachStream, startCamera, stopStream]);
 
   useEffect(() => {
     const track = trackRef.current;
@@ -254,7 +326,7 @@ export function CameraViewfinder({
           </div>
         </div>
 
-        {/* Central Viewfinder Window */}
+          {/* Central Viewfinder Window */}
         <div className="relative aspect-[3/4] sm:aspect-[4/3] w-full rounded-lg bg-[#0D0D0D] border border-[#E5E5E5] dark:border-[#2B2B2B] overflow-hidden select-none">
           {!cameraError ? (
             <video
@@ -271,17 +343,48 @@ export function CameraViewfinder({
                 <Camera className="w-6 h-6" />
               </div>
               <div className="space-y-1.5 max-w-xs">
-                <p className="font-serif text-lg font-semibold text-[#FFFFFF]">Camera Unavailable</p>
+                <p className="font-serif text-lg font-semibold text-[#FFFFFF]">
+                  Camera Permission Needed
+                </p>
                 <p className="text-xs text-[#BFC0C0] leading-relaxed">{cameraError}</p>
               </div>
               <button
                 type="button"
-                onClick={() => void startCamera(facingMode)}
-                className="min-h-[44px] px-4 py-2 rounded-xl bg-[#FFFFFF] text-[#171717] text-xs font-semibold flex items-center gap-2 hover:bg-[#F5F5F5] transition-colors cursor-pointer"
+                onClick={() => void startCamera(facingMode, true)}
+                className="min-h-[44px] px-5 py-2.5 rounded-xl bg-[#FFFFFF] text-[#171717] text-xs font-semibold flex items-center gap-2 hover:bg-[#F5F5F5] transition-colors cursor-pointer"
               >
                 <RefreshCw className="w-4 h-4" />
-                <span>Retry Camera</span>
+                <span>Allow Camera Access</span>
               </button>
+            </div>
+          )}
+
+          {/* Explicit Permission / Initializing Overlay while waiting on browser popup */}
+          {!cameraReady && !cameraError && !outOfFilm && (
+            <div className="absolute inset-0 flex flex-col items-center justify-center p-6 text-center space-y-4 bg-[#171717]/92 backdrop-blur-xs">
+              <div className="w-14 h-14 rounded-2xl bg-[#262626] border border-[#BFC0C0]/25 flex items-center justify-center text-[#FFFFFF]">
+                <Camera className="w-6 h-6" />
+              </div>
+              <div className="space-y-1.5 max-w-xs">
+                <p className="font-serif text-lg font-semibold text-[#FFFFFF]">
+                  {cameraAwaitingTap ? 'Allow Camera Access' : 'Requesting Camera Permission...'}
+                </p>
+                <p className="text-xs text-[#BFC0C0] leading-relaxed">
+                  {cameraAwaitingTap
+                    ? 'Tap below to open the camera permission prompt and start capturing frames.'
+                    : 'Please accept the camera prompt in your browser to load the viewfinder.'}
+                </p>
+              </div>
+              {cameraAwaitingTap && (
+                <button
+                  type="button"
+                  onClick={() => void startCamera(facingMode, true)}
+                  className="min-h-[44px] px-5 py-2.5 rounded-xl bg-[#FFFFFF] text-[#171717] text-xs font-semibold flex items-center gap-2 hover:bg-[#F5F5F5] transition-colors cursor-pointer"
+                >
+                  <Camera className="w-4 h-4" />
+                  <span>Enable Camera</span>
+                </button>
+              )}
             </div>
           )}
 

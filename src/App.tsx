@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { onAuthStateChanged, type User } from 'firebase/auth';
 import { doc, getDoc } from 'firebase/firestore';
 import {
@@ -92,6 +92,7 @@ function AppContent() {
   const [activeEvent, setActiveEvent] = useState<FlickEvent | null>(null);
   const [activeGuest, setActiveGuest] = useState<FlickGuest | null>(null);
   const [guestLookupDone, setGuestLookupDone] = useState(false);
+  const prewarmedStreamRef = useRef<MediaStream | null>(null);
 
   const [eventPhotos, setEventPhotos] = useState<FlickPhoto[]>([]);
   const [eventPhotosLoading, setEventPhotosLoading] = useState(false);
@@ -433,6 +434,10 @@ function AppContent() {
     setActiveEvent(null);
     setActiveGuest(null);
     setGuestLookupDone(false);
+    if (prewarmedStreamRef.current) {
+      prewarmedStreamRef.current.getTracks().forEach((track) => track.stop());
+      prewarmedStreamRef.current = null;
+    }
     setEventPhotos([]);
     setShowQrModal(false);
     setShowHostOverride(false);
@@ -485,8 +490,12 @@ function AppContent() {
     return (
       <div className="min-h-screen bg-[#FFFFFF] dark:bg-[#0D0D0D] text-[#171717] dark:text-[#F5F5F5] flex items-center justify-center p-6">
         <div className="text-center space-y-3">
-          <div className="w-11 h-11 rounded-2xl bg-[#FAFAFA] dark:bg-[#171717] border border-[#E5E5E5] dark:border-[#2B2B2B] flex items-center justify-center mx-auto">
-            <Camera className="w-5 h-5 text-[#171717] dark:text-[#F5F5F5]" />
+          <div className="w-12 h-12 rounded-2xl overflow-hidden border border-[#E5E5E5] dark:border-[#2B2B2B] flex items-center justify-center mx-auto shadow-xs bg-[#F7F4EF]">
+            <img
+              src="/assets/aistudio/Minimalist_Flick_Camera_Icon_e36ffeb7.png"
+              alt="Flick icon"
+              className="w-full h-full object-cover scale-[1.32]"
+            />
           </div>
           <p className="font-serif italic text-sm text-[#777777] dark:text-[#9E9E9E]">
             Loading Flick darkroom...
@@ -595,9 +604,18 @@ function AppContent() {
             <button
               type="button"
               onClick={() => leaveEvent('home')}
-              className="font-serif text-2xl font-semibold tracking-tight text-[#171717] dark:text-[#F5F5F5] cursor-pointer whitespace-nowrap"
+              className="inline-flex items-center gap-2.5 cursor-pointer whitespace-nowrap group"
             >
-              Flick
+              <span className="w-8 h-8 rounded-lg overflow-hidden border border-[#E5E5E5] dark:border-[#2B2B2B] shrink-0 bg-[#F7F4EF] shadow-2xs">
+                <img
+                  src="/assets/aistudio/Minimalist_Flick_Camera_Icon_e36ffeb7.png"
+                  alt=""
+                  className="w-full h-full object-cover scale-[1.32]"
+                />
+              </span>
+              <span className="font-serif text-2xl font-semibold tracking-tight text-[#171717] dark:text-[#F5F5F5]">
+                Flick
+              </span>
             </button>
           )}
           <button
@@ -716,9 +734,22 @@ function AppContent() {
               <span>Home</span>
             </button>
           ) : (
-            <span className="font-serif text-xl font-semibold tracking-tight text-[#171717] dark:text-[#F5F5F5]">
-              Flick
-            </span>
+            <button
+              type="button"
+              onClick={() => setPage('home')}
+              className="inline-flex items-center gap-2 cursor-pointer"
+            >
+              <span className="w-7 h-7 rounded-lg overflow-hidden border border-[#E5E5E5] dark:border-[#2B2B2B] shrink-0 bg-[#F7F4EF]">
+                <img
+                  src="/assets/aistudio/Minimalist_Flick_Camera_Icon_e36ffeb7.png"
+                  alt=""
+                  className="w-full h-full object-cover scale-[1.32]"
+                />
+              </span>
+              <span className="font-serif text-xl font-semibold tracking-tight text-[#171717] dark:text-[#F5F5F5]">
+                Flick
+              </span>
+            </button>
           )}
 
           <p className="font-serif text-base font-medium text-[#171717] dark:text-[#F5F5F5] truncate">
@@ -786,6 +817,13 @@ function AppContent() {
               onOpenEvent={(ev) =>
                 enterEvent(ev, ev.hostUid === authUser.uid ? 'host' : 'guest', 'detail')
               }
+              onJoinEvent={(ev) =>
+                enterEvent(
+                  ev,
+                  ev.hostUid === authUser.uid ? 'host' : 'guest',
+                  ev.hostUid === authUser.uid ? 'detail' : 'camera',
+                )
+              }
               onOpenGallery={() => setPage('gallery')}
               onRefreshRecent={refreshRecent}
             />
@@ -844,7 +882,11 @@ function AppContent() {
               currentUid={authUser.uid}
               defaultName={userProfile?.displayName}
               defaultAvatarUrl={userProfile?.avatarUrl}
-              onJoined={(guest) => {
+              onJoined={(guest, prewarmedStream) => {
+                if (prewarmedStreamRef.current && prewarmedStreamRef.current !== prewarmedStream) {
+                  prewarmedStreamRef.current.getTracks().forEach((track) => track.stop());
+                }
+                prewarmedStreamRef.current = prewarmedStream ?? null;
                 setActiveGuest(guest);
                 setEventSubView('camera');
               }}
@@ -854,6 +896,11 @@ function AppContent() {
             <CameraViewfinder
               event={activeEvent}
               guest={activeGuest}
+              consumeInitialStream={() => {
+                const stream = prewarmedStreamRef.current;
+                prewarmedStreamRef.current = null;
+                return stream;
+              }}
               onOpenRoll={() => setEventSubView('roll')}
               onBackToEvent={() => setEventSubView('detail')}
             />
