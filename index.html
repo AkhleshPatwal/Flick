@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <title>Flick — Editorial Disposable Camera &amp; Shared Scrapbook</title>
+    <meta
+      name="description"
+      content="Your memories, beautifully unfiltered. A monochromatic editorial disposable camera for weddings, trips, and shared gatherings."
+    />
+    <meta property="og:title" content="Flick — Editorial Disposable Camera &amp; Shared Scrapbook" />
+    <meta
+      property="og:description"
+      content="Your memories, beautifully unfiltered. A monochromatic editorial disposable camera for weddings, trips, and shared gatherings."
+    />
+    <meta property="og:type" content="website" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;700&family=Playfair+Display:ital,wght@0,400;0,500;0,600;0,700;1,400;1,500&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap"
+      rel="stylesheet"
+    />
+    <script>
+      (function () {
+        try {
+          var saved = localStorage.getItem('flick_theme_v2');
+          if (saved === 'dark') {
+            document.documentElement.classList.add('dark');
+          } else {
+            document.documentElement.classList.remove('dark');
+          }
+        } catch (e) {}
+      })();
+    </script>
+  </head>
+  <body class="bg-[#FFFFFF] dark:bg-[#0D0D0D] text-[#171717] dark:text-[#F5F5F5] antialiased selection:bg-[#171717] selection:text-[#FFFFFF] dark:selection:bg-[#F5F5F5] dark:selection:text-[#171717]">
+    <div id="root"></div>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>

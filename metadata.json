@@ -1,0 +1,6 @@
+{
+  "name": "Flick",
+  "description": "A digital disposable camera for weddings, parties, and events with blind film rolls and shared reveal galleries.",
+  "requestFramePermissions": ["camera"],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

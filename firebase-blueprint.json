@@ -1,0 +1,470 @@
+{
+  "entities": {
+    "Event": {
+      "title": "Event",
+      "description": "A disposable camera event created by a host.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 6,
+          "maxLength": 10,
+          "pattern": "^[A-Z0-9]{6,10}$",
+          "description": "Short uppercase alphanumeric event join code."
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80,
+          "description": "Display name of the wedding, party, or event."
+        },
+        "description": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 300,
+          "description": "Optional editorial description for the event scrapbook."
+        },
+        "location": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 100,
+          "description": "Optional event city, venue, or location."
+        },
+        "coverImageUrl": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 900000,
+          "description": "Optional cover photograph URL or local preset asset path."
+        },
+        "eventDate": {
+          "type": "string",
+          "minLength": 10,
+          "maxLength": 10,
+          "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$",
+          "description": "Event date in YYYY-MM-DD format."
+        },
+        "photoLimit": {
+          "type": "integer",
+          "description": "Maximum number of shots allowed per guest (1 to 100)."
+        },
+        "maxParticipants": {
+          "type": "integer",
+          "description": "Optional maximum number of participants (1 to 500)."
+        },
+        "privacy": {
+          "type": "string",
+          "enum": ["open", "invite_only"],
+          "description": "Whether guests can join by code/link or invite link/QR only."
+        },
+        "revealAt": {
+          "type": "integer",
+          "description": "Unix timestamp in milliseconds when the shared gallery unlocks."
+        },
+        "isUnlocked": {
+          "type": "boolean",
+          "description": "Whether the host has manually unlocked the gallery early."
+        },
+        "unlockedAt": {
+          "type": "integer",
+          "description": "Optional Unix timestamp in milliseconds when host override occurred."
+        },
+        "totalPhotos": {
+          "type": "integer",
+          "description": "Total number of photos currently stored across all guests for this event."
+        },
+        "nextPhotoSeq": {
+          "type": "integer",
+          "description": "Monotonically increasing photo ID sequence counter."
+        },
+        "hostUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Anonymous Firebase Auth UID of the event creator."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the event was created."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the event was last updated."
+        }
+      },
+      "required": [
+        "id",
+        "name",
+        "eventDate",
+        "photoLimit",
+        "isUnlocked",
+        "totalPhotos",
+        "hostUid",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "EventSecret": {
+      "title": "EventSecret",
+      "description": "Write-only host PIN hash document used to authorize host overrides across devices.",
+      "type": "object",
+      "properties": {
+        "eventId": {
+          "type": "string",
+          "minLength": 6,
+          "maxLength": 10,
+          "pattern": "^[A-Z0-9]{6,10}$",
+          "description": "Parent event join code."
+        },
+        "hostUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Creator UID."
+        },
+        "pinHash": {
+          "type": "string",
+          "minLength": 64,
+          "maxLength": 64,
+          "pattern": "^[a-f0-9]{64}$",
+          "description": "SHA-256 hex digest of eventId and 4-digit host PIN."
+        },
+        "attemptPinHash": {
+          "type": "string",
+          "minLength": 64,
+          "maxLength": 64,
+          "pattern": "^[a-f0-9]{64}$",
+          "description": "Submitted PIN digest verified against pinHash during host override."
+        },
+        "unlockedBy": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "UID of the user who completed PIN-verified host override."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server creation timestamp."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server update timestamp."
+        }
+      },
+      "required": [
+        "eventId",
+        "hostUid",
+        "pinHash",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "Guest": {
+      "title": "Guest",
+      "description": "Tracks an individual guest's display name and shot usage within an event.",
+      "type": "object",
+      "properties": {
+        "eventId": {
+          "type": "string",
+          "minLength": 6,
+          "maxLength": 10,
+          "pattern": "^[A-Z0-9]{6,10}$",
+          "description": "Parent event join code."
+        },
+        "guestUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Firebase Auth UID of the guest."
+        },
+        "displayName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 40,
+          "description": "Guest display name shown on photo credits."
+        },
+        "avatarUrl": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 300000,
+          "description": "Optional guest profile portrait URL."
+        },
+        "shotsTaken": {
+          "type": "integer",
+          "description": "Number of photos snapped by this guest in this event."
+        },
+        "joinedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when guest joined."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of last shot or profile update."
+        }
+      },
+      "required": [
+        "eventId",
+        "guestUid",
+        "displayName",
+        "shotsTaken",
+        "joinedAt",
+        "updatedAt"
+      ]
+    },
+    "Photo": {
+      "title": "Photo",
+      "description": "A captured disposable camera photo belonging to an event.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Unique photo identifier."
+        },
+        "eventId": {
+          "type": "string",
+          "minLength": 6,
+          "maxLength": 10,
+          "pattern": "^[A-Z0-9]{6,10}$",
+          "description": "Parent event join code."
+        },
+        "guestUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Firebase Auth UID of the photographer."
+        },
+        "guestName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 40,
+          "description": "Display name of the guest who took the photo."
+        },
+        "shotNumber": {
+          "type": "integer",
+          "description": "1-based shot index on the guest's film roll."
+        },
+        "imageUrl": {
+          "type": "string",
+          "minLength": 10,
+          "maxLength": 900000,
+          "description": "Firebase Storage download URL (or compressed JPEG data URL fallback if Storage bucket is unavailable)."
+        },
+        "storagePath": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 256,
+          "description": "Firebase Storage object path if uploaded to Storage."
+        },
+        "caption": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 180,
+          "description": "Optional editorial caption added after reveal."
+        },
+        "aspectRatio": {
+          "type": "number",
+          "description": "Captured frame width-to-height ratio for masonry layout."
+        },
+        "takenAt": {
+          "type": "integer",
+          "description": "Unix timestamp in milliseconds when the shutter was clicked."
+        },
+        "revealAt": {
+          "type": "integer",
+          "description": "Optional parent event reveal timestamp copied onto the photo for blind-roll query enforcement."
+        },
+        "isUnlocked": {
+          "type": "boolean",
+          "description": "Whether the gallery is unlocked."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the photo record was saved."
+        }
+      },
+      "required": [
+        "id",
+        "eventId",
+        "guestUid",
+        "guestName",
+        "shotNumber",
+        "imageUrl",
+        "storagePath",
+        "takenAt",
+        "isUnlocked",
+        "createdAt"
+      ]
+    },
+    "PhotoNote": {
+      "title": "PhotoNote",
+      "description": "A reaction or scrapbook comment left on an unlocked photograph.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Unique note identifier."
+        },
+        "eventId": {
+          "type": "string",
+          "minLength": 6,
+          "maxLength": 10,
+          "pattern": "^[A-Z0-9]{6,10}$",
+          "description": "Parent event join code."
+        },
+        "photoId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Parent photo ID."
+        },
+        "authorUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Author Firebase UID."
+        },
+        "authorName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 40,
+          "description": "Display name of commenter or reactor."
+        },
+        "kind": {
+          "type": "string",
+          "enum": ["reaction", "comment"],
+          "description": "Note type."
+        },
+        "text": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200,
+          "description": "Comment copy or reaction key."
+        },
+        "isUnlocked": {
+          "type": "boolean",
+          "description": "Mirrors parent photo unlock state."
+        },
+        "revealAt": {
+          "type": "integer",
+          "description": "Optional parent event reveal timestamp."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when note was created."
+        }
+      },
+      "required": [
+        "id",
+        "eventId",
+        "photoId",
+        "authorUid",
+        "authorName",
+        "kind",
+        "text",
+        "isUnlocked",
+        "createdAt"
+      ]
+    },
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Editorial profile preferences for the current authenticated user.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Firebase Auth UID."
+        },
+        "displayName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 40,
+          "description": "User's chosen display name."
+        },
+        "bio": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 240,
+          "description": "Short biography shown on profile."
+        },
+        "avatarUrl": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 300000,
+          "description": "Profile portrait data URL or Storage URL."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Profile creation timestamp."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Profile update timestamp."
+        }
+      },
+      "required": ["uid", "displayName", "bio", "createdAt", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/events/{eventId}": {
+      "schema": {
+        "$ref": "#/entities/Event"
+      },
+      "description": "Top-level disposable camera event metadata and real-time counters."
+    },
+    "/events/{eventId}/secrets/{secretId}": {
+      "schema": {
+        "$ref": "#/entities/EventSecret"
+      },
+      "description": "Write-only PIN hash verification document for host override."
+    },
+    "/events/{eventId}/guests/{guestId}": {
+      "schema": {
+        "$ref": "#/entities/Guest"
+      },
+      "description": "Per-guest shot counter and display name within an event."
+    },
+    "/events/{eventId}/photos/{photoId}": {
+      "schema": {
+        "$ref": "#/entities/Photo"
+      },
+      "description": "Captured photos locked until revealAt or host unlock."
+    },
+    "/events/{eventId}/photos/{photoId}/notes/{noteId}": {
+      "schema": {
+        "$ref": "#/entities/PhotoNote"
+      },
+      "description": "Reactions and scrapbook comments on unlocked event photographs."
+    },
+    "/users/{userId}": {
+      "schema": {
+        "$ref": "#/entities/UserProfile"
+      },
+      "description": "Private user editorial profile settings."
+    }
+  }
+}
